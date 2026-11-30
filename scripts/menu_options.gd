@@ -8,6 +8,9 @@ signal closed
 
 
 func _ready() -> void:
+	# Exported scene instances can enter with a zero-sized overlay.
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	get_viewport().size_changed.connect(_fit_viewport)
 	language.add_item("English")
 	language.add_item("Русский")
 	quality.add_item("SET_ADAPTIVE")
@@ -36,11 +39,16 @@ func open(show_settings: bool) -> void:
 	%PrivacyButton.visible = show_settings
 	%PrivacyBody.hide()
 	_refresh()
+	_fit_viewport()
 	show()
 	if show_settings:
 		language.grab_focus()
 	else:
 		%Back.grab_focus()
+
+
+func _fit_viewport() -> void:
+	size = get_viewport_rect().size
 
 
 func close() -> void:
