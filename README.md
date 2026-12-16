@@ -39,8 +39,8 @@
 - **Sun and moon.** Watch the forest change through the day and enjoy an optional snack or nap.
 - **Woodland Trail quests.** Walk up to three bundles of kindling, discover the bridge, old oak and hare meadow,
   then approach the clearing lantern to welcome the fireflies. Golden markers show where to go.
-- **Artwork and models.** The title art was painted with ChatGPT. Python scripts in Blender generate the original
-  forest and animal models, rigs, animations and map.
+- **Artwork and models.** The title art and the animal sheet were painted with ChatGPT. The six animals are textured
+  3D models that Tripo AI built from that sheet; Python scripts in Blender animate them and generate the forest and map.
 - **PC, phone and browser.** Keyboard and mouse or touch controls, with adaptive quality for weak GPUs.
 
 The interface is available in English and Russian. Change the language, graphics quality, camera sensitivity
@@ -76,8 +76,9 @@ scp build/web/* build/android/ForestFriends.apk ubuntu@severance.lol:/var/www/ma
 ```
 
 ## How it works
-- 6 animals with a 20–23 bone skeleton and animations for idling, walking, running, jumping, eating and sleeping.
-  5–8k triangles per animal, at real-world scale: the hedgehog is ≈ 0.22 m tall, the bear ≈ 1.1 m.
+- 6 textured animals made with Tripo AI from the concept-art sheet, with animations for idling, walking, running,
+  jumping, eating and sleeping. About 13k triangles and one 1024² texture per animal, with automatic LODs; at
+  real-world scale: the hedgehog is ≈ 0.23 m tall, the bear ≈ 1.1 m.
 - A 100×100 m forest laid out from the concept-art map:
   - the bear's cave on a hill (NW), with a stream flowing from it under a little bridge;
   - the wolf's den among mossy rocks (W);
@@ -91,7 +92,7 @@ scp build/web/* build/android/ForestFriends.apk ubuntu@severance.lol:/var/www/ma
   Nocturnal animals (the wolf and the hedgehog) sleep at home during the day.
 - Day and night (a day lasts 10 minutes). Sleeping at home speeds up time.
 - The Mobile renderer (Compatibility on the web and Android) and an adaptive 3D render scale to hold 60 FPS on weak
-  GPUs. Almost everything is coloured with vertex colours, so each model has one or two materials and few draw calls.
+  GPUs. The forest is coloured with vertex colours, so each model has one or two materials and few draw calls.
 
 ## Project layout
 ```
@@ -104,7 +105,8 @@ scenes/world/       forest.tscn (the main location), camera_rig.tscn
 scenes/ui/          main_menu.tscn, animal_select.tscn, hud.tscn, preview_stage.tscn
 scenes/main.tscn    entry point
 scripts/            GDScript
-tools/blender/      model generators: animals, environment, map (headless Blender, see below)
+tools/blender/      model generators: environment, map, the animal animations (headless Blender, see below)
+tools/tripo/        the animals: concept-art crops sent to Tripo AI, its rigged models (raw/) and the build script
 tools/*.py          generators for the species scenes and forest.tscn from layout.json
 docs/images/        images for this README
 concept/            reference art from ChatGPT (day, night, animal sheet, homes, map, title screen); the prompts and
@@ -115,13 +117,21 @@ concept/            reference art from ChatGPT (day, night, animal sheet, homes,
 Everything is done by scripts in headless Blender (Blender 5.2: `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe`;
 Godot 4.7.2: `%USERPROFILE%\OneDrive\Рабочий стол\Godot_v4.7.2-stable_win64.exe`):
 ```
-blender -b --factory-startup -P tools/blender/animals.py -- fox wolf bear hare squirrel hedgehog [--render DIR]
+blender -b --factory-startup -P tools/tripo/build_animals.py -- fox wolf bear hare squirrel hedgehog [--render DIR]
 blender -b --factory-startup -P tools/blender/environment.py -- [names…] [--render DIR]
 blender -b --factory-startup -P tools/blender/terrain.py
 python tools/gen_species.py && python tools/gen_forest.py && python tools/set_import_script.py
 godot --headless --path . --import
 ```
-- **Animals** (`animals.py`): the body is sculpted from metaballs (smoothly blended ellipsoids) using each species'
+- **Animals** (`tools/tripo`): `crop_concept.py` cuts each animal out of `concept/characters/animals_sheet.png`
+  (side and front views). Tripo AI (Smart Mesh, about 12k faces, 2K texture) turned them into textured models: front
+  and side views for the bear, wolf, fox and hedgehog, the side view alone for the hare and the squirrel, whose front
+  views show another pose. Tripo then rigged them (quadruped) and exported GLBs with skin weights to
+  `tools/tripo/raw/`. `build_animals.py` turns each one to face +Y, scales it to the size of the previous model,
+  renames the Tripo bones to the bone names of `animals.py` (the `MAPS` table, read from the bone positions that
+  `inspect_rig.py` prints, because Tripo's own bone names are not reliable) and bakes the procedural animations of
+  `animals.py` plus a lie-down sleep pose. Textures are exported as JPEG; `--render DIR` saves previews.
+- **Animals, first version** (`tools/blender/animals.py`, now used only for its animations): the body is sculpted from metaballs (smoothly blended ellipsoids) using each species'
   parameters, then decimated to 5–8k triangles. The fur pattern (belly, "socks", tail tip, ears, the wolf's saddle)
   is computed from the body parts and written into vertex colours. Eyes, nose, the squirrel's ear tufts and the
   hedgehog's spines are placed on the surface with ray casts. The skeleton has 20–23 bones (spine, neck, ears, a
